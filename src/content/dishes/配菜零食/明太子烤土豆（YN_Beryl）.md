@@ -2,7 +2,7 @@
 name: 明太子烤土豆（YN_Beryl）
 price: 22
 category: 配菜零食
-tags: [土豆, 空气炸锅]
+tags: [土豆, 异域风味, 空气炸锅, 快手]
 time: 35分钟
 difficulty: 简单
 ingredients:

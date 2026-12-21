@@ -34,8 +34,32 @@ const dishesByCategory = categories.map(cat => ({
   dishes: dishes.filter(d => getCategory(d) === cat)
 }));
 
-// 获取所有标签
-const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
+// 标签分组配置（按维度展示，未归类标签自动归入「其他」）
+const tagGroupConfig = [
+  { label: '按食材', tags: ['鸡肉', '猪肉', '牛肉', '海鲜', '土豆', '鸡蛋', '菌菇', '素食'] },
+  { label: '按口味', tags: ['辣', '酸辣', '清淡', '异域风味'] },
+  { label: '厨具与场景', tags: ['空气炸锅', '烤箱', '免烤箱', '快手', '下饭菜', '硬菜'] },
+];
+
+const tagCounts = new Map<string, number>();
+dishes.forEach(d => {
+  (d.data.tags || []).forEach(tag => {
+    tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+  });
+});
+
+const knownTags = new Set(tagGroupConfig.flatMap(g => g.tags));
+const extraTags = [...tagCounts.keys()].filter(t => !knownTags.has(t));
+
+const tagGroups = [
+  ...tagGroupConfig
+    .map(g => ({
+      label: g.label,
+      tags: g.tags.filter(t => (tagCounts.get(t) || 0) > 0),
+    }))
+    .filter(g => g.tags.length > 0),
+  ...(extraTags.length > 0 ? [{ label: '其他', tags: extraTags }] : []),
+];
 ---
 
 <Layout title="菜单">
@@ -67,13 +91,25 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
       </nav>
 
       <!-- 标签筛选 -->
-      {allTags.length > 0 && (
+      {tagGroups.length > 0 && (
         <div class="filter-nav">
-          <h3>标签筛选</h3>
-          <div class="tags-filter" id="tags-filter">
-            <button class="tag-btn active" data-filter="all">全部</button>
-            {allTags.map(tag => (
-              <button class="tag-btn" data-filter={tag}>{tag}</button>
+          <div class="filter-header">
+            <h3>标签筛选</h3>
+            <button class="tag-btn tag-reset-btn active" id="tag-reset-all" data-filter="all">全部</button>
+          </div>
+          <div class="tag-groups" id="tags-filter">
+            {tagGroups.map(group => (
+              <div class="tag-group">
+                <div class="tag-group-label">{group.label}</div>
+                <div class="tags-filter">
+                  {group.tags.map(tag => (
+                    <button class="tag-btn" data-filter={tag}>
+                      <span>{tag}</span>
+                      <span class="tag-count">{tagCounts.get(tag)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -104,9 +140,15 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
         ))}
       </div>
 
+      <!-- 空筛选状态 -->
+      <div class="empty-filter-state" id="empty-filter-state" style="display: none;">
+        <p>没有同时符合所选标签的菜品</p>
+        <button class="clear-filter-btn" id="clear-filter-btn">清空筛选</button>
+      </div>
+
       <!-- 简单计数 -->
       <div class="menu-footer">
-        <p>共 {dishes.length} 道美味</p>
+        <p id="menu-count-text" data-total={dishes.length}>共 {dishes.length} 道美味</p>
       </div>
     </main>
   </div>
@@ -151,7 +193,7 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
       e.preventDefault();
       const category = link.dataset.category;
       const targetSection = document.getElementById(`category-${category}`);
-      if (targetSection) {
+      if (targetSection && targetSection.style.display !== 'none') {
         const headerOffset = 20;
         const elementPosition = targetSection.getBoundingClientRect().top;
         const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
@@ -168,8 +210,8 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
   function updateActiveNav() {
     let current = '';
     categorySections.forEach(section => {
+      if (section.style.display === 'none') return;
       const sectionTop = section.offsetTop;
-      const sectionHeight = section.clientHeight;
       if (window.pageYOffset >= sectionTop - 100) {
         current = section.dataset.category;
       }
@@ -186,34 +228,88 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
   window.addEventListener('scroll', updateActiveNav);
   updateActiveNav();
 
-  // 标签筛选功能
-  const tagButtons = document.querySelectorAll('.tag-btn');
+  // 标签筛选功能（支持多标签组合交集筛选）
+  const resetAllBtn = document.getElementById('tag-reset-all');
+  const tagButtons = document.querySelectorAll('.tag-btn:not([data-filter="all"])');
   const dishCards = document.querySelectorAll('.dish-card');
+  const emptyFilterState = document.getElementById('empty-filter-state');
+  const clearFilterBtn = document.getElementById('clear-filter-btn');
+  const menuCountText = document.getElementById('menu-count-text');
+  const totalDishes = Number(menuCountText?.dataset.total || dishCards.length);
+  const activeTags = new Set();
+
+  function applyTagFilters() {
+    if (resetAllBtn) {
+      resetAllBtn.classList.toggle('active', activeTags.size === 0);
+    }
+
+    tagButtons.forEach(btn => {
+      const tag = btn.dataset.filter;
+      btn.classList.toggle('active', tag ? activeTags.has(tag) : false);
+    });
+
+    let visibleTotal = 0;
+
+    dishCards.forEach(card => {
+      const cardTags = (card.dataset.tags || '').split(',').filter(Boolean);
+      const matches = activeTags.size === 0 || [...activeTags].every(t => cardTags.includes(t));
+      card.style.display = matches ? '' : 'none';
+      if (matches) visibleTotal += 1;
+    });
+
+    document.querySelectorAll('.category-section').forEach(section => {
+      const visibleCards = Array.from(section.querySelectorAll('.dish-card')).filter(
+        c => c.style.display !== 'none'
+      );
+      section.style.display = visibleCards.length > 0 ? '' : 'none';
+
+      const cat = section.dataset.category;
+      const navLink = document.querySelector(`.nav-link[data-category="${cat}"]`);
+      const navCount = navLink?.querySelector('.nav-count');
+      if (navCount) {
+        navCount.textContent = String(visibleCards.length);
+      }
+      if (navLink) {
+        navLink.style.opacity = visibleCards.length > 0 ? '' : '0.45';
+      }
+    });
+
+    if (emptyFilterState) {
+      emptyFilterState.style.display = visibleTotal === 0 ? 'flex' : 'none';
+    }
+
+    if (menuCountText) {
+      menuCountText.textContent = activeTags.size === 0
+        ? `共 ${totalDishes} 道美味`
+        : `已筛选出 ${visibleTotal} / ${totalDishes} 道美味`;
+    }
+
+    updateActiveNav();
+  }
+
+  function clearAllTags() {
+    activeTags.clear();
+    applyTagFilters();
+  }
+
+  if (resetAllBtn) {
+    resetAllBtn.addEventListener('click', clearAllTags);
+  }
+
+  if (clearFilterBtn) {
+    clearFilterBtn.addEventListener('click', clearAllTags);
+  }
 
   tagButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const filter = btn.dataset.filter;
-
-      // 更新按钮状态
-      tagButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      // 筛选卡片
-      dishCards.forEach(card => {
-        if (filter === 'all') {
-          card.style.display = 'block';
-        } else {
-          const tags = card.querySelectorAll('.tag');
-          const hasTag = Array.from(tags).some(t => t.textContent === filter);
-          card.style.display = hasTag ? 'block' : 'none';
-        }
-      });
-
-      // 显示/隐藏分类标题
-      document.querySelectorAll('.category-section').forEach(section => {
-        const visibleCards = section.querySelectorAll('.dish-card[style="display: block;"], .dish-card:not([style*="none"])');
-        section.style.display = visibleCards.length > 0 ? 'block' : 'none';
-      });
+      if (!filter) return;
+      if (activeTags.has(filter)) {
+        activeTags.delete(filter);
+      } else {
+        activeTags.add(filter);
+      }
+      applyTagFilters();
     });
   });
 </script>
@@ -231,10 +327,10 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
     left: 0;
     top: 60px; /* header 高度 */
     height: calc(100vh - 60px);
-    width: 200px;
+    width: 224px;
     background: var(--color-card);
     border-right: 1px solid rgba(0, 0, 0, 0.08);
-    padding: 20px;
+    padding: 20px 18px;
     overflow-y: auto;
     z-index: 99;
     transition: transform 0.3s ease, box-shadow 0.3s ease;
@@ -386,22 +482,62 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
     border-top: 1px solid rgba(0, 0, 0, 0.06);
   }
 
+  .filter-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .filter-header h3 {
+    margin-bottom: 0;
+  }
+
+  .tag-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .tag-group-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--color-text-light);
+    margin-bottom: 6px;
+    padding-left: 2px;
+    opacity: 0.85;
+  }
+
   .tags-filter {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
   }
 
   .tag-btn {
-    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
     border: 1px solid rgba(0, 0, 0, 0.1);
     background: var(--color-bg);
     border-radius: 20px;
-    font-size: 0.8125rem;
+    font-size: 0.8rem;
     cursor: pointer;
     transition: var(--transition);
     color: var(--color-text);
     font-weight: 500;
+  }
+
+  .tag-reset-btn {
+    padding: 3px 10px;
+    font-size: 0.75rem;
+  }
+
+  .tag-count {
+    font-size: 0.7rem;
+    opacity: 0.65;
+    font-weight: 600;
   }
 
   .tag-btn:hover {
@@ -417,11 +553,15 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
     box-shadow: 0 2px 8px rgba(230, 81, 0, 0.25);
   }
 
+  .tag-btn.active .tag-count {
+    opacity: 0.9;
+  }
+
   /* 主内容区 */
   .main-content {
-    margin-left: 200px;
+    margin-left: 224px;
     padding: 24px 32px;
-    width: calc(100% - 200px);
+    width: calc(100% - 224px);
     transition: margin-left 0.3s ease, width 0.3s ease;
   }
 
@@ -460,6 +600,34 @@ const allTags = [...new Set(dishes.flatMap(d => d.data.tags || []))];
 
   .dishes-grid > :global(*) {
     height: 100%;
+  }
+
+  .empty-filter-state {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 64px 20px;
+    color: var(--color-text-light);
+    text-align: center;
+  }
+
+  .clear-filter-btn {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 20px;
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
+    color: white;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(230, 81, 0, 0.25);
+    transition: var(--transition);
+  }
+
+  .clear-filter-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(230, 81, 0, 0.35);
   }
 
   .menu-footer {

@@ -1,7 +1,7 @@
 ---
 name: 土豆炖蘑菇（Aurora）
 price: 18
-tags: [土豆, 菌菇, 下饭菜]
+tags: [土豆, 菌菇, 素食, 下饭菜]
 time: 25分钟
 difficulty: 简单
 ingredients:

@@ -22,7 +22,7 @@ const image = dataImage ?? `/images/${name}.jpg`;
 const slug = dish.id.replace(/\//g, '-');
 ---
 
-<a href={`/dish/${slug}`} class="dish-card">
+<a href={`/dish/${slug}`} class="dish-card" data-tags={(tags ?? []).join(',')}>
   <div class="image-wrapper">
     {image ? (
       <>

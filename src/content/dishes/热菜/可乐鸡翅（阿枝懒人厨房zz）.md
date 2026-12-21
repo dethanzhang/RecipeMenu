@@ -2,7 +2,7 @@
 name: 可乐鸡翅（阿枝懒人厨房zz）
 price: 32
 category: 热菜
-tags: [鸡肉, 鸡翅, 下饭]
+tags: [鸡肉, 下饭菜]
 time: 50分钟（含浸泡）
 difficulty: 简单
 ingredients:
