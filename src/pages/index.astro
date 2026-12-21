@@ -12,26 +12,22 @@ function getCategory(dish: typeof dishes[0]) {
 }
 
 // 自定义分类排序顺序（在这里修改分类显示顺序）
-const categoryOrder = ['热菜','主食','素菜','凉菜','配菜零食'];
+const categoryOrder = ['热菜', '主食', '素菜', '凉菜', '配菜零食', '汤锅', '烘焙糕点'];
 
 // 按分类分组
 const categories = [...new Set(dishes.map(d => getCategory(d)))]
-  // 按自定义顺序排序
   .sort((a, b) => {
     const indexA = categoryOrder.indexOf(a);
     const indexB = categoryOrder.indexOf(b);
-    // 如果都在排序列表中，按列表顺序
     if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-    // 如果只有一个在列表中，在列表中的排前面
     if (indexA !== -1) return -1;
     if (indexB !== -1) return 1;
-    // 都不在列表中，按字母排序
     return a.localeCompare(b, 'zh-CN');
   });
 
 const dishesByCategory = categories.map(cat => ({
   name: cat,
-  dishes: dishes.filter(d => getCategory(d) === cat)
+  dishes: dishes.filter(d => getCategory(d) === cat),
 }));
 
 // 标签分组配置（按维度展示，未归类标签自动归入「其他」）
@@ -62,17 +58,128 @@ const tagGroups = [
 ];
 ---
 
-<Layout title="菜单">
+<Layout title="私房菜单">
   <div class="page-wrapper">
-    <!-- 左侧侧边栏 -->
+    <!-- 移动端吸顶工具栏（搜索 + 筛选触发 + 横向分类条 + 已选标签） -->
+    <div class="mobile-toolbar" id="mobile-toolbar">
+      <div class="mobile-search-row">
+        <div class="search-box">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            class="search-input"
+            id="mobile-search-input"
+            placeholder="搜菜名、食材、UP主…"
+            autocomplete="off"
+            enterkeyhint="search"
+          />
+          <button
+            type="button"
+            class="search-clear-btn"
+            id="mobile-search-clear"
+            aria-label="清空搜索"
+            style="display: none;"
+          >×</button>
+        </div>
+        <button type="button" class="mobile-filter-btn" id="open-filter-sheet" aria-label="打开标签筛选">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M3 5h18M6 12h12M10 19h4" />
+          </svg>
+          <span>筛选</span>
+          <span class="filter-badge" id="mobile-filter-badge" style="display: none;">0</span>
+        </button>
+      </div>
+
+      <nav class="mobile-cat-bar" id="mobile-cat-bar" aria-label="菜品分类导航">
+        {dishesByCategory.map(({ name, dishes }) => (
+          <a href={`#category-${name}`} class="mobile-cat-pill" data-category={name}>
+            <span class="pill-name">{name}</span>
+            <span class="pill-count">{dishes.length}</span>
+          </a>
+        ))}
+      </nav>
+
+      <div class="active-filters-bar" id="active-filters-bar" style="display: none;">
+        <div class="active-chips" id="active-chips"></div>
+        <button type="button" class="active-clear-link" id="active-clear-link">清空</button>
+      </div>
+    </div>
+
+    <!-- 移动端底部筛选弹窗（Bottom Sheet） -->
+    <div class="filter-sheet-backdrop" id="filter-sheet-backdrop" aria-hidden="true"></div>
+    <section
+      class="filter-sheet"
+      id="filter-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label="标签筛选"
+      aria-hidden="true"
+    >
+      <div class="sheet-handle-bar">
+        <span class="sheet-handle"></span>
+      </div>
+      <div class="sheet-header">
+        <span class="sheet-title">筛选菜品</span>
+        <span class="sheet-hint">可多选组合</span>
+        <button type="button" class="sheet-close-btn" id="close-filter-sheet" aria-label="关闭筛选">×</button>
+      </div>
+      <div class="sheet-body">
+        {tagGroups.map(group => (
+          <div class="sheet-tag-group">
+            <div class="tag-group-label">{group.label}</div>
+            <div class="sheet-tags-wrap">
+              {group.tags.map(tag => (
+                <button type="button" class="tag-btn sheet-tag-btn" data-filter={tag}>
+                  <span>{tag}</span>
+                  <span class="tag-count">{tagCounts.get(tag)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div class="sheet-footer">
+        <button type="button" class="sheet-reset-btn" id="sheet-reset-btn">清空</button>
+        <button type="button" class="sheet-apply-btn" id="sheet-apply-btn">查看 {dishes.length} 道美味</button>
+      </div>
+    </section>
+
+    <!-- 桌面端左侧侧边栏 -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <button class="toggle-btn" id="toggle-sidebar" aria-label="收起侧边栏">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>
+        <span class="sidebar-title">菜单导航</span>
+        <button type="button" class="toggle-btn" id="toggle-sidebar" aria-label="收起侧边栏">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
           </svg>
         </button>
-        <span class="sidebar-title">菜单导航</span>
+      </div>
+
+      <!-- 桌面端搜索 -->
+      <div class="desktop-search">
+        <div class="search-box">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            class="search-input"
+            id="desktop-search-input"
+            placeholder="搜菜名、食材…"
+            autocomplete="off"
+          />
+          <button
+            type="button"
+            class="search-clear-btn"
+            id="desktop-search-clear"
+            aria-label="清空搜索"
+            style="display: none;"
+          >×</button>
+        </div>
       </div>
 
       <!-- 分类导航 -->
@@ -95,7 +202,7 @@ const tagGroups = [
         <div class="filter-nav">
           <div class="filter-header">
             <h3>标签筛选</h3>
-            <button class="tag-btn tag-reset-btn active" id="tag-reset-all" data-filter="all">全部</button>
+            <button type="button" class="tag-btn tag-reset-btn active" id="tag-reset-all" data-filter="all">全部</button>
           </div>
           <div class="tag-groups" id="tags-filter">
             {tagGroups.map(group => (
@@ -103,7 +210,7 @@ const tagGroups = [
                 <div class="tag-group-label">{group.label}</div>
                 <div class="tags-filter">
                   {group.tags.map(tag => (
-                    <button class="tag-btn" data-filter={tag}>
+                    <button type="button" class="tag-btn" data-filter={tag}>
                       <span>{tag}</span>
                       <span class="tag-count">{tagCounts.get(tag)}</span>
                     </button>
@@ -116,21 +223,23 @@ const tagGroups = [
       )}
     </aside>
 
-    <!-- 展开按钮 (侧边栏收起时显示) -->
-    <button class="expand-btn" id="expand-sidebar" aria-label="展开侧边栏">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M13 17l5-5-5-5M6 17l5-5-5-5"/>
+    <!-- 桌面端展开按钮 (侧边栏收起时显示) -->
+    <button type="button" class="expand-btn" id="expand-sidebar" aria-label="展开侧边栏">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M13 17l5-5-5-5M6 17l5-5-5-5" />
       </svg>
       <span>菜单</span>
     </button>
 
     <!-- 主内容区 -->
     <main class="main-content" id="main-content">
-      <!-- 菜品列表 -->
       <div id="menu-content">
         {dishesByCategory.map(({ name, dishes }) => (
           <section class="category-section" id={`category-${name}`} data-category={name}>
-            <h2 class="category-title">{name}</h2>
+            <div class="category-title">
+              <h2>{name}</h2>
+              <span class="section-count" data-section-count={name}>{dishes.length} 道</span>
+            </div>
             <div class="dishes-grid">
               {dishes.map(dish => (
                 <DishCard dish={dish} />
@@ -142,136 +251,298 @@ const tagGroups = [
 
       <!-- 空筛选状态 -->
       <div class="empty-filter-state" id="empty-filter-state" style="display: none;">
-        <p>没有同时符合所选标签的菜品</p>
-        <button class="clear-filter-btn" id="clear-filter-btn">清空筛选</button>
+        <div class="empty-icon" aria-hidden="true">🍽️</div>
+        <p>没有找到符合条件的菜品</p>
+        <button type="button" class="clear-filter-btn" id="clear-filter-btn">清空全部筛选</button>
       </div>
 
-      <!-- 简单计数 -->
+      <!-- 底部计数 -->
       <div class="menu-footer">
         <p id="menu-count-text" data-total={dishes.length}>共 {dishes.length} 道美味</p>
       </div>
     </main>
+
+    <!-- 回到顶部 -->
+    <button type="button" class="back-to-top" id="back-to-top" aria-label="回到顶部">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <path d="M18 15l-6-6-6 6" />
+      </svg>
+    </button>
   </div>
 </Layout>
 
 <script>
-  // 侧边栏展开/收起
+  const FILTER_STATE_KEY = 'recipeMenuFilterState';
+
+  // 桌面端侧边栏展开/收起
   const sidebar = document.getElementById('sidebar');
   const mainContent = document.getElementById('main-content');
   const toggleBtn = document.getElementById('toggle-sidebar');
   const expandBtn = document.getElementById('expand-sidebar');
 
   function toggleSidebar() {
-    sidebar.classList.toggle('collapsed');
-    mainContent.classList.toggle('sidebar-collapsed');
-    if (expandBtn) expandBtn.classList.toggle('visible');
-    localStorage.setItem('sidebarCollapsed', sidebar.classList.contains('collapsed'));
+    sidebar?.classList.toggle('collapsed');
+    mainContent?.classList.toggle('sidebar-collapsed');
+    expandBtn?.classList.toggle('visible', sidebar?.classList.contains('collapsed'));
+    localStorage.setItem('sidebarCollapsed', String(sidebar?.classList.contains('collapsed')));
   }
 
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', toggleSidebar);
-  }
+  toggleBtn?.addEventListener('click', toggleSidebar);
+  expandBtn?.addEventListener('click', toggleSidebar);
 
-  if (expandBtn) {
-    expandBtn.addEventListener('click', toggleSidebar);
-  }
-
-  // 恢复侧边栏状态
   if (localStorage.getItem('sidebarCollapsed') === 'true') {
-    sidebar.classList.add('collapsed');
-    mainContent.classList.add('sidebar-collapsed');
-    if (expandBtn) expandBtn.classList.add('visible');
+    sidebar?.classList.add('collapsed');
+    mainContent?.classList.add('sidebar-collapsed');
+    expandBtn?.classList.add('visible');
   }
 
-  // 分类导航高亮
-  const navLinks = document.querySelectorAll('.nav-link');
+  // 移动端底部筛选弹窗（Bottom Sheet）
+  const filterSheet = document.getElementById('filter-sheet');
+  const filterBackdrop = document.getElementById('filter-sheet-backdrop');
+  const openSheetBtn = document.getElementById('open-filter-sheet');
+  const closeSheetBtn = document.getElementById('close-filter-sheet');
+  const sheetApplyBtn = document.getElementById('sheet-apply-btn');
+  const sheetResetBtn = document.getElementById('sheet-reset-btn');
+
+  function openFilterSheet() {
+    filterSheet?.classList.add('open');
+    filterBackdrop?.classList.add('open');
+    filterSheet?.setAttribute('aria-hidden', 'false');
+    filterBackdrop?.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeFilterSheet() {
+    filterSheet?.classList.remove('open');
+    filterBackdrop?.classList.remove('open');
+    filterSheet?.setAttribute('aria-hidden', 'true');
+    filterBackdrop?.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  openSheetBtn?.addEventListener('click', openFilterSheet);
+  closeSheetBtn?.addEventListener('click', closeFilterSheet);
+  sheetApplyBtn?.addEventListener('click', closeFilterSheet);
+  filterBackdrop?.addEventListener('click', closeFilterSheet);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && filterSheet?.classList.contains('open')) {
+      closeFilterSheet();
+    }
+  });
+
+  // 分类导航与平滑滚动（桌面端侧边栏 + 移动端横向分类条共用）
+  const desktopNavLinks = document.querySelectorAll('.nav-link');
+  const mobileCatPills = document.querySelectorAll('.mobile-cat-pill');
+  const mobileCatBar = document.getElementById('mobile-cat-bar');
+  const mobileToolbar = document.getElementById('mobile-toolbar');
   const categorySections = document.querySelectorAll('.category-section');
 
-  // 点击导航链接平滑滚动
-  navLinks.forEach(link => {
+  function getStickyOffset() {
+    const header = document.querySelector('.header');
+    const headerH = header ? header.getBoundingClientRect().height : 56;
+    const toolbarVisible = mobileToolbar && window.getComputedStyle(mobileToolbar).display !== 'none';
+    const toolbarH = toolbarVisible ? mobileToolbar.getBoundingClientRect().height : 0;
+    return headerH + toolbarH + 10;
+  }
+
+  function scrollToCategory(category) {
+    const targetSection = document.getElementById(`category-${category}`);
+    if (!targetSection || targetSection.style.display === 'none') return;
+    const offset = getStickyOffset();
+    const top = targetSection.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+
+  desktopNavLinks.forEach(link => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
-      const category = link.dataset.category;
-      const targetSection = document.getElementById(`category-${category}`);
-      if (targetSection && targetSection.style.display !== 'none') {
-        const headerOffset = 20;
-        const elementPosition = targetSection.getBoundingClientRect().top;
-        const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-
-        window.scrollTo({
-          top: offsetPosition,
-          behavior: 'smooth'
-        });
-      }
+      scrollToCategory(link.dataset.category);
     });
   });
 
-  // 滚动时高亮当前分类
+  mobileCatPills.forEach(pill => {
+    pill.addEventListener('click', (e) => {
+      e.preventDefault();
+      scrollToCategory(pill.dataset.category);
+    });
+  });
+
+  let lastActiveCategory = '';
   function updateActiveNav() {
+    const offset = getStickyOffset() + 24;
     let current = '';
-    categorySections.forEach(section => {
-      if (section.style.display === 'none') return;
-      const sectionTop = section.offsetTop;
-      if (window.pageYOffset >= sectionTop - 100) {
-        current = section.dataset.category;
+    const visibleSections = Array.from(categorySections).filter(s => s.style.display !== 'none');
+
+    if (visibleSections.length > 0) {
+      current = visibleSections[0].dataset.category || '';
+      for (const section of visibleSections) {
+        const rect = section.getBoundingClientRect();
+        if (rect.top <= offset) {
+          current = section.dataset.category || '';
+        }
+      }
+    }
+
+    desktopNavLinks.forEach(link => {
+      link.classList.toggle('active', link.dataset.category === current);
+    });
+
+    mobileCatPills.forEach(pill => {
+      const isActive = pill.dataset.category === current;
+      pill.classList.toggle('active', isActive);
+      if (isActive && current !== lastActiveCategory && mobileCatBar) {
+        const barRect = mobileCatBar.getBoundingClientRect();
+        const pillRect = pill.getBoundingClientRect();
+        const targetLeft = mobileCatBar.scrollLeft + (pillRect.left - barRect.left) - (barRect.width - pillRect.width) / 2;
+        mobileCatBar.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
       }
     });
 
-    navLinks.forEach(link => {
-      link.classList.remove('active');
-      if (link.dataset.category === current) {
-        link.classList.add('active');
-      }
-    });
+    lastActiveCategory = current;
   }
 
-  window.addEventListener('scroll', updateActiveNav);
-  updateActiveNav();
+  // 回到顶部按钮
+  const backToTopBtn = document.getElementById('back-to-top');
+  function updateBackToTop() {
+    backToTopBtn?.classList.toggle('visible', window.scrollY > 360);
+  }
+  backToTopBtn?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 
-  // 标签筛选功能（支持多标签组合交集筛选）
+  let scrollTicking = false;
+  window.addEventListener('scroll', () => {
+    if (!scrollTicking) {
+      window.requestAnimationFrame(() => {
+        updateActiveNav();
+        updateBackToTop();
+        scrollTicking = false;
+      });
+      scrollTicking = true;
+    }
+  }, { passive: true });
+
+  // 搜索 + 多标签交集筛选（双端状态统一同步）
   const resetAllBtn = document.getElementById('tag-reset-all');
-  const tagButtons = document.querySelectorAll('.tag-btn:not([data-filter="all"])');
+  const allTagButtons = document.querySelectorAll('.tag-btn:not([data-filter="all"])');
   const dishCards = document.querySelectorAll('.dish-card');
   const emptyFilterState = document.getElementById('empty-filter-state');
   const clearFilterBtn = document.getElementById('clear-filter-btn');
   const menuCountText = document.getElementById('menu-count-text');
+  const mobileFilterBadge = document.getElementById('mobile-filter-badge');
+  const activeFiltersBar = document.getElementById('active-filters-bar');
+  const activeChipsContainer = document.getElementById('active-chips');
+  const activeClearLink = document.getElementById('active-clear-link');
+
+  const mobileSearchInput = document.getElementById('mobile-search-input');
+  const mobileSearchClear = document.getElementById('mobile-search-clear');
+  const desktopSearchInput = document.getElementById('desktop-search-input');
+  const desktopSearchClear = document.getElementById('desktop-search-clear');
+
   const totalDishes = Number(menuCountText?.dataset.total || dishCards.length);
   const activeTags = new Set();
+  let searchQuery = '';
 
-  function applyTagFilters() {
-    if (resetAllBtn) {
-      resetAllBtn.classList.toggle('active', activeTags.size === 0);
+  function saveFilterState() {
+    try {
+      sessionStorage.setItem(FILTER_STATE_KEY, JSON.stringify({
+        query: searchQuery,
+        tags: [...activeTags],
+      }));
+    } catch {}
+  }
+
+  function syncSearchInputs() {
+    if (mobileSearchInput && mobileSearchInput.value !== searchQuery) {
+      mobileSearchInput.value = searchQuery;
+    }
+    if (desktopSearchInput && desktopSearchInput.value !== searchQuery) {
+      desktopSearchInput.value = searchQuery;
+    }
+    const showClear = searchQuery.length > 0 ? 'flex' : 'none';
+    if (mobileSearchClear) mobileSearchClear.style.display = showClear;
+    if (desktopSearchClear) desktopSearchClear.style.display = showClear;
+  }
+
+  function renderActiveChips() {
+    if (!activeFiltersBar || !activeChipsContainer) return;
+    if (activeTags.size === 0) {
+      activeFiltersBar.style.display = 'none';
+      activeChipsContainer.innerHTML = '';
+      return;
     }
 
-    tagButtons.forEach(btn => {
+    activeFiltersBar.style.display = 'flex';
+    activeChipsContainer.innerHTML = '';
+    for (const tag of activeTags) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'active-chip';
+      chip.innerHTML = `<span>${tag}</span><span class="chip-x" aria-hidden="true">×</span>`;
+      chip.addEventListener('click', () => {
+        activeTags.delete(tag);
+        applyFilters();
+      });
+      activeChipsContainer.appendChild(chip);
+    }
+  }
+
+  function applyFilters() {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const tokens = normalizedQuery ? normalizedQuery.split(/\s+/) : [];
+    const hasFilter = activeTags.size > 0 || tokens.length > 0;
+
+    resetAllBtn?.classList.toggle('active', activeTags.size === 0);
+
+    allTagButtons.forEach(btn => {
       const tag = btn.dataset.filter;
       btn.classList.toggle('active', tag ? activeTags.has(tag) : false);
     });
+
+    if (mobileFilterBadge && openSheetBtn) {
+      if (activeTags.size > 0) {
+        mobileFilterBadge.textContent = String(activeTags.size);
+        mobileFilterBadge.style.display = 'inline-flex';
+        openSheetBtn.classList.add('has-active');
+      } else {
+        mobileFilterBadge.style.display = 'none';
+        openSheetBtn.classList.remove('has-active');
+      }
+    }
 
     let visibleTotal = 0;
 
     dishCards.forEach(card => {
       const cardTags = (card.dataset.tags || '').split(',').filter(Boolean);
-      const matches = activeTags.size === 0 || [...activeTags].every(t => cardTags.includes(t));
-      card.style.display = matches ? '' : 'none';
-      if (matches) visibleTotal += 1;
+      const cardSearch = card.dataset.search || '';
+      const matchesTags = activeTags.size === 0 || [...activeTags].every(t => cardTags.includes(t));
+      const matchesQuery = tokens.length === 0 || tokens.every(tok => cardSearch.includes(tok));
+      const visible = matchesTags && matchesQuery;
+      card.style.display = visible ? '' : 'none';
+      if (visible) visibleTotal += 1;
     });
 
-    document.querySelectorAll('.category-section').forEach(section => {
+    categorySections.forEach(section => {
       const visibleCards = Array.from(section.querySelectorAll('.dish-card')).filter(
         c => c.style.display !== 'none'
       );
-      section.style.display = visibleCards.length > 0 ? '' : 'none';
+      const count = visibleCards.length;
+      section.style.display = count > 0 ? '' : 'none';
 
       const cat = section.dataset.category;
+      const sectionCountEl = section.querySelector('.section-count');
+      if (sectionCountEl) sectionCountEl.textContent = `${count} 道`;
+
       const navLink = document.querySelector(`.nav-link[data-category="${cat}"]`);
       const navCount = navLink?.querySelector('.nav-count');
-      if (navCount) {
-        navCount.textContent = String(visibleCards.length);
-      }
-      if (navLink) {
-        navLink.style.opacity = visibleCards.length > 0 ? '' : '0.45';
-      }
+      if (navCount) navCount.textContent = String(count);
+      if (navLink) navLink.style.opacity = count > 0 ? '' : '0.45';
+
+      const pill = document.querySelector(`.mobile-cat-pill[data-category="${cat}"]`);
+      const pillCount = pill?.querySelector('.pill-count');
+      if (pillCount) pillCount.textContent = String(count);
+      if (pill) pill.style.display = count > 0 ? '' : 'none';
     });
 
     if (emptyFilterState) {
@@ -279,28 +550,38 @@ const tagGroups = [
     }
 
     if (menuCountText) {
-      menuCountText.textContent = activeTags.size === 0
-        ? `共 ${totalDishes} 道美味`
-        : `已筛选出 ${visibleTotal} / ${totalDishes} 道美味`;
+      menuCountText.textContent = hasFilter
+        ? `已筛选出 ${visibleTotal} / ${totalDishes} 道美味`
+        : `共 ${totalDishes} 道美味`;
     }
 
+    if (sheetApplyBtn) {
+      sheetApplyBtn.textContent = `查看 ${visibleTotal} 道美味`;
+    }
+
+    syncSearchInputs();
+    renderActiveChips();
+    saveFilterState();
     updateActiveNav();
   }
 
-  function clearAllTags() {
+  function clearOnlyTags() {
     activeTags.clear();
-    applyTagFilters();
+    applyFilters();
   }
 
-  if (resetAllBtn) {
-    resetAllBtn.addEventListener('click', clearAllTags);
+  function clearAllFilters() {
+    activeTags.clear();
+    searchQuery = '';
+    applyFilters();
   }
 
-  if (clearFilterBtn) {
-    clearFilterBtn.addEventListener('click', clearAllTags);
-  }
+  resetAllBtn?.addEventListener('click', clearOnlyTags);
+  sheetResetBtn?.addEventListener('click', clearOnlyTags);
+  activeClearLink?.addEventListener('click', clearOnlyTags);
+  clearFilterBtn?.addEventListener('click', clearAllFilters);
 
-  tagButtons.forEach(btn => {
+  allTagButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const filter = btn.dataset.filter;
       if (!filter) return;
@@ -309,32 +590,136 @@ const tagGroups = [
       } else {
         activeTags.add(filter);
       }
-      applyTagFilters();
+      applyFilters();
     });
   });
+
+  function onSearchInput(e) {
+    searchQuery = e.target.value || '';
+    applyFilters();
+  }
+
+  mobileSearchInput?.addEventListener('input', onSearchInput);
+  mobileSearchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') mobileSearchInput.blur();
+  });
+  desktopSearchInput?.addEventListener('input', onSearchInput);
+
+  mobileSearchClear?.addEventListener('click', () => {
+    searchQuery = '';
+    applyFilters();
+    mobileSearchInput?.focus();
+  });
+
+  desktopSearchClear?.addEventListener('click', () => {
+    searchQuery = '';
+    applyFilters();
+    desktopSearchInput?.focus();
+  });
+
+  // 恢复同会话筛选状态（从详情页返回时保持筛选）
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(FILTER_STATE_KEY) || 'null');
+    if (saved) {
+      if (typeof saved.query === 'string') searchQuery = saved.query;
+      if (Array.isArray(saved.tags)) {
+        saved.tags.forEach(t => {
+          if (typeof t === 'string' && t) activeTags.add(t);
+        });
+      }
+    }
+  } catch {}
+
+  applyFilters();
+  updateBackToTop();
 </script>
 
 <style>
   /* 页面布局 */
   .page-wrapper {
     display: flex;
-    min-height: 100vh;
+    min-height: calc(100vh - var(--header-height));
   }
 
-  /* 侧边栏 */
+  /* 移动端组件默认在桌面端隐藏 */
+  .mobile-toolbar,
+  .filter-sheet-backdrop,
+  .filter-sheet {
+    display: none;
+  }
+
+  /* 通用搜索框 */
+  .search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 12px;
+    color: var(--color-text-light);
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+
+  .search-input {
+    width: 100%;
+    height: 38px;
+    padding: 0 32px 0 34px;
+    border-radius: 20px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    background: var(--color-card);
+    color: var(--color-text);
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+
+  .search-input:focus {
+    border-color: var(--color-primary-light);
+    box-shadow: 0 0 0 3px rgba(230, 81, 0, 0.1);
+  }
+
+  .search-clear-btn {
+    position: absolute;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.08);
+    color: var(--color-text-light);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 桌面端侧边栏 */
   .sidebar {
     position: fixed;
     left: 0;
-    top: 60px; /* header 高度 */
-    height: calc(100vh - 60px);
-    width: 224px;
+    top: var(--header-height);
+    height: calc(100vh - var(--header-height));
+    width: 244px;
     background: var(--color-card);
-    border-right: 1px solid rgba(0, 0, 0, 0.08);
-    padding: 20px 18px;
+    border-right: 1px solid var(--color-border);
+    padding: 18px 16px 28px;
     overflow-y: auto;
     z-index: 99;
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.08);
+    transition: transform 0.28s ease, box-shadow 0.28s ease;
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.04);
   }
 
   .sidebar.collapsed {
@@ -342,28 +727,36 @@ const tagGroups = [
     box-shadow: none;
   }
 
-  /* 侧边栏头部 */
   .sidebar-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 24px;
-    padding-bottom: 16px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
     border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   }
 
   .sidebar-title {
-    font-size: 1.125rem;
+    font-size: 1rem;
     font-weight: 700;
     color: var(--color-text);
   }
 
-  .toggle-btn {
-    width: 36px;
+  .desktop-search {
+    margin-bottom: 18px;
+  }
+
+  .desktop-search .search-input {
     height: 36px;
+    background: var(--color-bg);
+  }
+
+  .toggle-btn {
+    width: 32px;
+    height: 32px;
     border: none;
     background: transparent;
-    border-radius: 10px;
+    border-radius: 8px;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -377,16 +770,15 @@ const tagGroups = [
     color: var(--color-primary);
   }
 
-  /* 展开按钮 */
+  /* 桌面端展开按钮 */
   .expand-btn {
     position: fixed;
     left: 0;
-    top: 50%;
-    top: calc(50% + 30px); /* 考虑 header 高度 */
+    top: calc(50% + 28px);
     transform: translateY(-50%) translateX(-100%);
     z-index: 98;
     background: var(--color-card);
-    border: 1px solid rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--color-border);
     border-left: none;
     border-radius: 0 12px 12px 0;
     padding: 12px 8px;
@@ -395,8 +787,8 @@ const tagGroups = [
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    box-shadow: 4px 0 12px rgba(0, 0, 0, 0.1);
-    transition: transform 0.3s ease, background 0.2s;
+    box-shadow: 4px 0 12px rgba(0, 0, 0, 0.08);
+    transition: transform 0.28s ease, background 0.2s;
     color: var(--color-primary);
     font-size: 0.75rem;
     font-weight: 600;
@@ -413,7 +805,7 @@ const tagGroups = [
 
   /* 分类导航 */
   .category-nav {
-    margin-bottom: 28px;
+    margin-bottom: 22px;
   }
 
   .category-nav h3,
@@ -421,9 +813,8 @@ const tagGroups = [
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--color-text-light);
-    text-transform: uppercase;
     letter-spacing: 0.5px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     padding-left: 4px;
   }
 
@@ -434,19 +825,19 @@ const tagGroups = [
   }
 
   .nav-list li {
-    margin-bottom: 4px;
+    margin: 0 0 3px;
   }
 
   .nav-link {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 12px;
+    padding: 8px 12px;
     border-radius: 10px;
     text-decoration: none;
     color: var(--color-text);
     transition: var(--transition);
-    font-size: 0.9375rem;
+    font-size: 0.9rem;
   }
 
   .nav-link:hover {
@@ -457,7 +848,7 @@ const tagGroups = [
   .nav-link.active {
     background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
     color: white;
-    box-shadow: 0 4px 12px rgba(230, 81, 0, 0.25);
+    box-shadow: 0 3px 10px rgba(230, 81, 0, 0.22);
   }
 
   .nav-name {
@@ -465,7 +856,7 @@ const tagGroups = [
   }
 
   .nav-count {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     background: rgba(0, 0, 0, 0.06);
     padding: 2px 8px;
     border-radius: 12px;
@@ -478,7 +869,7 @@ const tagGroups = [
 
   /* 标签筛选 */
   .filter-nav {
-    padding-top: 20px;
+    padding-top: 16px;
     border-top: 1px solid rgba(0, 0, 0, 0.06);
   }
 
@@ -486,7 +877,7 @@ const tagGroups = [
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
 
   .filter-header h3 {
@@ -496,7 +887,7 @@ const tagGroups = [
   .tag-groups {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
 
   .tag-group-label {
@@ -505,7 +896,7 @@ const tagGroups = [
     color: var(--color-text-light);
     margin-bottom: 6px;
     padding-left: 2px;
-    opacity: 0.85;
+    opacity: 0.88;
   }
 
   .tags-filter {
@@ -540,29 +931,30 @@ const tagGroups = [
     font-weight: 600;
   }
 
-  .tag-btn:hover {
-    border-color: var(--color-primary-light);
-    color: var(--color-primary);
-    transform: translateY(-1px);
+  @media (hover: hover) {
+    .tag-btn:hover {
+      border-color: var(--color-primary-light);
+      color: var(--color-primary);
+    }
   }
 
   .tag-btn.active {
     background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
     color: white;
     border-color: transparent;
-    box-shadow: 0 2px 8px rgba(230, 81, 0, 0.25);
+    box-shadow: 0 2px 8px rgba(230, 81, 0, 0.24);
   }
 
   .tag-btn.active .tag-count {
-    opacity: 0.9;
+    opacity: 0.92;
   }
 
   /* 主内容区 */
   .main-content {
-    margin-left: 224px;
-    padding: 24px 32px;
-    width: calc(100% - 224px);
-    transition: margin-left 0.3s ease, width 0.3s ease;
+    margin-left: 244px;
+    padding: 20px 32px 32px;
+    width: calc(100% - 244px);
+    transition: margin-left 0.28s ease, width 0.28s ease;
   }
 
   .main-content.sidebar-collapsed {
@@ -572,29 +964,39 @@ const tagGroups = [
 
   /* 分类区域 */
   .category-section {
-    margin-bottom: 48px;
-    scroll-margin-top: 20px;
+    margin-bottom: 40px;
+    scroll-margin-top: calc(var(--header-height) + 16px);
   }
 
   .category-title {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 24px;
-    padding: 14px 20px;
-    background: linear-gradient(90deg, var(--color-card) 0%, transparent 100%);
+    justify-content: space-between;
+    margin-bottom: 18px;
+    padding: 10px 16px;
+    background: linear-gradient(90deg, var(--color-card) 0%, rgba(255, 255, 255, 0.4) 100%);
     border-left: 4px solid var(--color-primary);
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    font-size: 1.5rem;
+    box-shadow: var(--shadow);
+  }
+
+  .category-title h2 {
+    margin: 0;
+    font-size: 1.35rem;
     font-weight: 700;
     color: var(--color-text);
-    box-shadow: var(--shadow);
+  }
+
+  .section-count {
+    font-size: 0.8rem;
+    color: var(--color-text-light);
+    font-weight: 500;
   }
 
   .dishes-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 24px;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 20px;
     align-items: stretch;
   }
 
@@ -602,96 +1004,459 @@ const tagGroups = [
     height: 100%;
   }
 
+  /* 空筛选状态 */
   .empty-filter-state {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 14px;
+    gap: 12px;
     padding: 64px 20px;
     color: var(--color-text-light);
     text-align: center;
   }
 
+  .empty-icon {
+    font-size: 2.5rem;
+    opacity: 0.5;
+  }
+
   .clear-filter-btn {
-    padding: 8px 20px;
+    padding: 9px 22px;
     border: none;
-    border-radius: 20px;
+    border-radius: 22px;
     background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
     color: white;
     font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(230, 81, 0, 0.25);
-    transition: var(--transition);
-  }
-
-  .clear-filter-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(230, 81, 0, 0.35);
+    box-shadow: 0 3px 10px rgba(230, 81, 0, 0.25);
   }
 
   .menu-footer {
     text-align: center;
-    padding: 40px 0;
+    padding: 28px 0 12px;
     color: var(--color-text-light);
-    margin-top: 48px;
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
   }
 
   .menu-footer p {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 12px 24px;
+    gap: 6px;
+    padding: 8px 20px;
     background: linear-gradient(135deg, #fff8e1 0%, #ffe0b2 100%);
-    border-radius: 24px;
+    border-radius: 20px;
     font-weight: 500;
+    margin: 0;
   }
 
-  /* 移动端适配 */
+  /* 回到顶部按钮 */
+  .back-to-top {
+    position: fixed;
+    right: 20px;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--color-primary);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 95;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+
+  .back-to-top.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .back-to-top:active {
+    transform: scale(0.92);
+  }
+
+  /* ================= 移动端体验重构 (<= 768px) ================= */
   @media (max-width: 768px) {
-    .sidebar {
-      width: 220px;
-      top: 60px;
-      height: calc(100vh - 60px);
+    .page-wrapper {
+      flex-direction: column;
     }
 
-    .main-content {
-      margin-left: 0;
-      padding: 16px;
-      width: 100%;
-    }
-
-    .main-content.sidebar-collapsed {
-      margin-left: 0;
-      width: 100%;
-    }
-
+    /* 彻底隐藏桌面侧边栏和悬浮展开按钮 */
+    .sidebar,
     .expand-btn {
-      top: 76px; /* header + some padding */
-      right: 16px;
-      left: auto;
-      transform: translateY(0) translateX(0);
-      flex-direction: row;
-      padding: 10px 14px;
-      border-radius: 24px;
-      border: 1px solid rgba(0, 0, 0, 0.08);
-      background: var(--color-card);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      display: none !important;
     }
 
-    .expand-btn.visible {
+    /* 吸顶工具栏 */
+    .mobile-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: sticky;
+      top: calc(var(--header-height) + env(safe-area-inset-top, 0px));
+      z-index: 100;
+      background: rgba(248, 246, 242, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 10px 12px 8px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .mobile-search-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 防止 iOS Safari 聚焦输入框自动放大页面 */
+    .mobile-search-row .search-input {
+      height: 38px;
+      font-size: 16px;
+      padding-left: 34px;
+      border-radius: 19px;
+    }
+
+    .mobile-filter-btn {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 19px;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      background: var(--color-card);
+      color: var(--color-text);
+      font-size: 0.875rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .mobile-filter-btn.has-active {
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+      background: #fff6eb;
+    }
+
+    .mobile-filter-btn:active {
+      transform: scale(0.96);
+    }
+
+    .filter-badge {
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 9px;
+      background: var(--color-primary);
+      color: white;
+      font-size: 0.7rem;
+      font-weight: 700;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 横向分类胶囊条 */
+    .mobile-cat-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 2px 0;
+    }
+
+    .mobile-cat-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .mobile-cat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 12px;
+      border-radius: 18px;
+      background: var(--color-card);
+      border: 1px solid rgba(0, 0, 0, 0.07);
+      color: var(--color-text);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .mobile-cat-pill .pill-count {
+      font-size: 0.72rem;
+      opacity: 0.6;
+      font-weight: 600;
+    }
+
+    .mobile-cat-pill.active {
+      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
+      color: white;
+      border-color: transparent;
+      box-shadow: 0 2px 8px rgba(230, 81, 0, 0.22);
+    }
+
+    .mobile-cat-pill.active .pill-count {
+      opacity: 0.9;
+    }
+
+    /* 已选标签展示条 */
+    .active-filters-bar {
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .active-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex: 1;
+    }
+
+    .active-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .active-chips :global(.active-chip) {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 14px;
+      border: none;
+      background: #ffe8cc;
+      color: var(--color-primary-dark);
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .active-chips :global(.chip-x) {
+      font-size: 0.95rem;
+      line-height: 1;
+      opacity: 0.75;
+    }
+
+    .active-clear-link {
+      border: none;
+      background: transparent;
+      color: var(--color-primary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 6px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* 底部筛选弹窗（Bottom Sheet） */
+    .filter-sheet-backdrop {
+      display: block;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.42);
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .filter-sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .filter-sheet {
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 80dvh;
+      background: var(--color-card);
+      border-radius: 20px 20px 0 0;
+      z-index: 210;
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+      box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
+    }
+
+    .filter-sheet.open {
       transform: translateY(0);
     }
 
-    .dishes-grid {
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
+    .sheet-handle-bar {
+      display: flex;
+      justify-content: center;
+      padding: 10px 0 4px;
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(0, 0, 0, 0.16);
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px 12px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .sheet-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .sheet-hint {
+      font-size: 0.78rem;
+      color: var(--color-text-light);
+    }
+
+    .sheet-close-btn {
+      margin-left: auto;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--color-text-light);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sheet-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sheet-tag-group .tag-group-label {
+      font-size: 0.82rem;
+      margin-bottom: 8px;
+      color: var(--color-text);
+      opacity: 1;
+    }
+
+    .sheet-tags-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sheet-tag-btn {
+      min-height: 36px;
+      padding: 7px 14px;
+      font-size: 0.875rem;
+    }
+
+    .sheet-footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--color-border);
+      background: var(--color-card);
+    }
+
+    .sheet-reset-btn {
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 22px;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sheet-apply-btn {
+      flex: 1;
+      height: 44px;
+      border-radius: 22px;
+      border: none;
+      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
+      color: white;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(230, 81, 0, 0.28);
+    }
+
+    /* 主内容区 */
+    .main-content,
+    .main-content.sidebar-collapsed {
+      margin-left: 0;
+      width: 100%;
+      padding: 12px 12px 24px;
+    }
+
+    .category-section {
+      margin-bottom: 26px;
+      scroll-margin-top: 152px;
     }
 
     .category-title {
-      font-size: 1.125rem;
-      padding: 10px 14px;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border-left-width: 3px;
+    }
+
+    .category-title h2 {
+      font-size: 1.08rem;
+    }
+
+    .section-count {
+      font-size: 0.75rem;
+    }
+
+    .dishes-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .menu-footer {
+      padding: 18px 0 8px;
+    }
+
+    .back-to-top {
+      right: 14px;
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      width: 40px;
+      height: 40px;
     }
   }
 </style>
